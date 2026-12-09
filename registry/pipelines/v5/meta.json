@@ -1,0 +1,7 @@
+{
+  "parent": "v4",
+  "generation": 2,
+  "run_id": "m2_20261209_140148",
+  "summary": "Almost a third of the rows sent to the teacher never reach training: the teacher either says \"can't tell\" or answers with a confidence just under the bar. I told the teacher to abstain only when a line has no merchant or purpose at all, added short rules for the category pairs it mixes up, and lowered the confidence bar from 0.8 to 0.7. The small model should then get roughly 15 more mostly-correct labels per bench, which matters a lot because the teacher alone adds about 17 F1 points on the bench.",
+  "version": "v5"
+}

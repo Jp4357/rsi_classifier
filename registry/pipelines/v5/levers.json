@@ -1,0 +1,11 @@
+{
+  "batch": 60,
+  "labelers": 1,
+  "backend": "jev",
+  "labeler_model": "qwen3:4b-instruct",
+  "selection": "least_confident",
+  "evidence_k": 3,
+  "examples_per_class": 3,
+  "min_conf": 0.7,
+  "canaries": 8
+}
