@@ -1,0 +1,48 @@
+{
+  "run_id": "teach_20261209_142429",
+  "teacher": "TypeSafe Jev",
+  "pipeline": "v1",
+  "levers": {
+    "batch": 40,
+    "labelers": 1,
+    "backend": "jev",
+    "labeler_model": "qwen3:4b-instruct",
+    "selection": "least_confident",
+    "evidence_k": 3,
+    "examples_per_class": 3,
+    "min_conf": 0.8,
+    "canaries": 8
+  },
+  "labelers": 1,
+  "champion": "m10",
+  "new_version": "m11",
+  "config": {
+    "features": "word",
+    "word_ngram_max": 1,
+    "char_ngram_max": 4,
+    "min_df": 1,
+    "sublinear_tf": false,
+    "max_features": null,
+    "clf": "logreg",
+    "C": 1.0,
+    "class_weight": null,
+    "nb_alpha": 1.0
+  },
+  "human_labels": 560,
+  "teacher_rows_trained": 374,
+  "canary_accuracy": 1.0,
+  "promoted": true,
+  "promoted_for": "coverage",
+  "test_macro_f1_before": 0.8139,
+  "test_macro_f1_after": 0.8266,
+  "coverage_before": 0.7297,
+  "coverage_after": 0.8784,
+  "vault_macro_f1_before": 0.8088,
+  "vault_macro_f1_after": 0.9144,
+  "bootstrap_win_rate": 0.694,
+  "teacher_effect": 0.3911,
+  "same_config_without_teacher": 0.4355,
+  "checks": [
+    "PASS safety and per-class checks"
+  ]
+}
