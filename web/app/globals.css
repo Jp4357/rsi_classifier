@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+:root {
+  /* paper + ink */
+  --bg: #f3ecdd;
+  --panel: #fffaf0;
+  --border: #d9cfbb;
+  --text: #1f1a3d;
+  --muted: #5f5878;
+  --shadow: #1f1a3d;
+  --dot: #d6cbb3;
+  /* riso inks (fills, with ink text on top) */
+  --ink-pink: #ff5fa8;
+  --ink-blue: #4d7cff;
+  --ink-yellow: #ffd43b;
+  --ink-mint: #2fd3a8;
+  --ink-orange: #ff8a3d;
+  --ink-violet: #9b7bff;
+  /* semantic (text-safe on paper) */
+  --accent: #2b4fe0;
+  --accent-soft: #dfe6ff;
+  --good: #0a7b5c;
+  --good-soft: #cff5e8;
+  --warn: #b0480b;
+  --warn-soft: #ffe7c9;
+  --bad: #c8184f;
+  --bad-soft: #ffdbe8;
+  --series-1: #3a63f5;
+  --series-2: #ff4f9a;
+}
+
+:root.dark {
+    --bg: #13111f;
+    --panel: #1c1930;
+    --border: #36304f;
+    --text: #f5eedf;
+    --muted: #b1a9c9;
+    --shadow: #000000;
+    --dot: #2a2542;
+    --ink-pink: #ff6fb3;
+    --ink-blue: #6f95ff;
+    --ink-yellow: #ffd84f;
+    --ink-mint: #3fe0b5;
+    --ink-orange: #ff9a55;
+    --ink-violet: #ae93ff;
+    --accent: #8fa8ff;
+    --accent-soft: #252c58;
+    --good: #52e0b0;
+    --good-soft: #123a30;
+    --warn: #ffb070;
+    --warn-soft: #3d2614;
+    --bad: #ff7aa6;
+    --bad-soft: #42152a;
+    --series-1: #6f95ff;
+    --series-2: #ff6fb3;
+  }
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-pink: var(--ink-pink);
+  --color-blue: var(--ink-blue);
+  --color-yellow: var(--ink-yellow);
+  --color-mint: var(--ink-mint);
+  --color-orange: var(--ink-orange);
+  --color-violet: var(--ink-violet);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: var(--font-head), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot) 1.1px, transparent 1.2px);
+  background-size: 18px 18px;
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* a printed sheet: ink outline + hard offset shadow */
+.sheet {
+  background: var(--panel);
+  border: 2px solid var(--text);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+.dark .sheet { border-color: var(--border); box-shadow: 4px 4px 0 var(--shadow); }
+.sheet-sm { border: 2px solid var(--text); border-radius: 12px; box-shadow: 3px 3px 0 var(--shadow); }
+.dark .sheet-sm { border-color: var(--border); }
+
+/* a riso-ink chip: bright fill, ink text and outline */
+.chip {
+  display: inline-flex; align-items: center; gap: .3rem;
+  border: 1.5px solid var(--text); border-radius: 999px;
+  padding: .05rem .55rem; font-size: .72rem; font-weight: 700; color: #1f1a3d;
+}
+.dark .chip { border-color: transparent; }
+.dark .chip.bg-bg { border-color: var(--muted); }
+
+@layer components {
+  /* a step that is still working: moving diagonal stripes over its ink */
+  .riso-stripes {
+    background-image: repeating-linear-gradient(-45deg, rgb(31 26 61 / 0.16) 0 6px, transparent 6px 12px);
+    background-size: 17px 17px;
+    animation: riso-stripes 0.8s linear infinite;
+  }
+  @keyframes riso-stripes { to { background-position: 17px 0; } }
+
+/* form fields: printed boxes with an ink outline, yellow offset on focus */
+.field {
+  width: 100%;
+  background: var(--panel);
+  color: var(--text);
+  border: 1.5px solid var(--text);
+  border-radius: 10px;
+  padding: .35rem .6rem;
+  font-size: .875rem;
+  line-height: 1.35;
+  transition: box-shadow .15s, transform .15s;
+}
+.dark .field { border-color: var(--muted); background: var(--bg); }
+.field::placeholder { color: var(--muted); opacity: 1; }
+.field:hover { box-shadow: 2px 2px 0 var(--border); }
+.field:focus { outline: none; box-shadow: 3px 3px 0 var(--ink-yellow); border-color: var(--text); }
+.field:disabled { opacity: .5; cursor: not-allowed; }
+.field.is-dirty { border-color: var(--warn); box-shadow: 3px 3px 0 var(--ink-orange); }
+select.field {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  padding-right: 2rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%), linear-gradient(135deg, var(--text) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.field-label { display: flex; flex-direction: column; justify-content: space-between; gap: .3rem; font-size: .75rem; font-weight: 700; color: var(--muted); }
+
+/* checkbox: a little inked square that fills mint when ticked */
+.check {
+  appearance: none; -webkit-appearance: none; flex-shrink: 0;
+  width: 1.05rem; height: 1.05rem; border: 1.5px solid var(--text); border-radius: 4px;
+  background: var(--panel); display: inline-grid; place-content: center; cursor: pointer;
+}
+.check::after { content: ""; width: .55rem; height: .3rem; border-left: 2px solid #1f1a3d; border-bottom: 2px solid #1f1a3d; transform: translateY(-1px) rotate(-45deg); opacity: 0; }
+.check:checked { background: var(--ink-mint); }
+.check:checked::after { opacity: 1; }
+.dark .check { border-color: var(--muted); }
+.dark .check:checked { border-color: var(--ink-mint); }
+
+/* keyboard focus: a visible ink ring everywhere */
+:where(a, button, summary, input, select, textarea):focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.field:focus-visible { outline: none; }
+
+/* data tables: mono uppercase head on an ink rule, dashed row rules */
+.tbl { width: 100%; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
+.tbl thead th {
+  text-align: left; font-family: var(--font-mono); font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .12em; color: var(--muted); padding: .4rem .75rem .45rem 0; border-bottom: 2px solid var(--text); white-space: nowrap;
+}
+.dark .tbl thead th { border-bottom-color: var(--muted); }
+.tbl tbody td { padding: .55rem .75rem .55rem 0; border-top: 1.5px dashed var(--border); vertical-align: top; }
+.tbl tbody tr:first-child td { border-top: 0; }
+.tbl tbody tr:hover td { background: color-mix(in oklab, var(--ink-yellow) 12%, transparent); }
+.tbl th:first-child, .tbl td:first-child { padding-left: .35rem; }
+}
+
+/* misregistered riso title: a coloured ghost behind the text */
+.riso-title { position: relative; display: inline-block; isolation: isolate; }
+.riso-title::before {
+  content: attr(data-text); position: absolute; left: 3px; top: 2px; z-index: -1; white-space: nowrap;
+  color: var(--ink-pink); opacity: .55;
+}
+
+/* highlighter stroke under text */
+.mark { background: linear-gradient(transparent 58%, color-mix(in oklab, var(--ink-yellow) 75%, transparent) 58%); padding: 0 .15em; }
+
+/* ---- motion: the loop should look alive ---- */
+@keyframes flow { to { stroke-dashoffset: -18; } }
+.flow { animation: flow 0.8s linear infinite; }
+
+@keyframes node-glow {
+  0%, 100% { box-shadow: 4px 4px 0 var(--glow, var(--ink-blue)); transform: translate(0, 0); }
+  50% { box-shadow: 7px 7px 0 var(--glow, var(--ink-blue)); transform: translate(-2px, -2px); }
+}
+.node-active { animation: node-glow 1.8s ease-in-out infinite; }
+
+@keyframes flash { from { background: var(--ink-yellow); } to { background: transparent; } }
+.flash { animation: flash 1.6s ease-out; }
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.fade-in { animation: fade-in 0.4s ease-out; }
+
+@keyframes toast-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.toast-in { animation: toast-in 0.35s cubic-bezier(.2,.8,.2,1); }
+
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.bar-grow { animation: bar-grow 0.6s cubic-bezier(.2,.8,.2,1); transform-box: view-box; }
+
+@keyframes wiggle { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.wiggle { animation: wiggle 1.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flow, .node-active, .wiggle, .flash, .fade-in, .toast-in, .bar-grow, .animate-ping, .animate-pulse { animation: none !important; }
+}
+
+.logo-dot { mix-blend-mode: multiply; }
+.dark .logo-dot { mix-blend-mode: screen; }

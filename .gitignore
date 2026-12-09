@@ -1,0 +1,16 @@
+results/
+app_data/
+app_data_backup*/
+samples/
+__pycache__/
+runs/
+director_ws/
+researcher_ws/
+release_repo/
+*.sqlite
+*.db
+*.joblib
+*.pkl
+.env
+.env.*
+.venv/
