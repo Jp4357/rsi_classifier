@@ -446,7 +446,7 @@ def _teacher_job() -> str:
     store.put("labels_at_last_teach", store.one("SELECT COUNT(*) n FROM rows WHERE status='labeled'")["n"])
     msg = teacher.run()
     if msg == "skipped: no unsure rows":
-        note = "nothing left for Qwen to label: label or upload more rows (Layer 2 can't create data)"
+        note = "nothing left for the labeler: upload more rows or label some (Layer 2 can't create data)"
         store.put("l2_needs_human", note)
         log_event("layer2", "stuck", note, {})
     elif not msg.startswith("skipped"):
