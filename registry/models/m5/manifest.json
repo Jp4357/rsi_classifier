@@ -1,0 +1,48 @@
+{
+  "run_id": "teach_20261209_132802",
+  "teacher": "Qwen qwen3:4b-instruct",
+  "pipeline": "v3",
+  "levers": {
+    "batch": 60,
+    "labelers": 1,
+    "backend": "ollama",
+    "labeler_model": "qwen3:4b-instruct",
+    "selection": "least_confident",
+    "evidence_k": 3,
+    "examples_per_class": 3,
+    "min_conf": 0.8,
+    "canaries": 8
+  },
+  "labelers": 1,
+  "champion": "m4",
+  "new_version": "m5",
+  "config": {
+    "features": "char",
+    "word_ngram_max": 3,
+    "char_ngram_max": 5,
+    "min_df": 1,
+    "sublinear_tf": false,
+    "max_features": 20000,
+    "clf": "linear_svc",
+    "C": 10,
+    "class_weight": "balanced",
+    "nb_alpha": 0.3
+  },
+  "human_labels": 620,
+  "teacher_rows_trained": 89,
+  "canary_accuracy": 1.0,
+  "promoted": true,
+  "promoted_for": "f1",
+  "test_macro_f1_before": 0.9364,
+  "test_macro_f1_after": 0.9741,
+  "coverage_before": 0.9867,
+  "coverage_after": 1.0,
+  "vault_macro_f1_before": 0.9666,
+  "vault_macro_f1_after": 0.9818,
+  "bootstrap_win_rate": 0.942,
+  "teacher_effect": 0.0781,
+  "same_config_without_teacher": 0.896,
+  "checks": [
+    "PASS safety and per-class checks"
+  ]
+}
