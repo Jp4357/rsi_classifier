@@ -54,11 +54,14 @@ def _section(prompt: str, title: str) -> str:
 
 
 def build_question(prompt: str, cats: list[str], examples: list[dict]) -> dict:
-    guide = {}
+    guide, extra = {}, []
     for line in _section(prompt, "Category guidance").splitlines():
         m = re.match(r"\s*[-*]\s*([^:]+):\s*(.+)", line)
         if m and m.group(1).strip() in cats:
             guide[m.group(1).strip()] = m.group(2).strip()
+        else:  # anything else in the section (rules for close categories, notes) goes into the instructions
+            extra.append(line)
+    extra_text = "\n".join(extra).strip()
     ex = {e["category"]: e["examples"] for e in examples or []}
     criteria = {}
     for c in cats:
@@ -70,6 +73,8 @@ def build_question(prompt: str, cats: list[str], examples: list[dict]) -> dict:
                          "or it could fit several categories equally.")
     instructions = _section(prompt, "Jev instructions") or (
         "Which spending category does this bank or card transaction line belong to?")
+    if extra_text:
+        instructions += "\n\n" + extra_text
     return {"type": "choice", "instructions": instructions, "criteria": criteria}
 
 
