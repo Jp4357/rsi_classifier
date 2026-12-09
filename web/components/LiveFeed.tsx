@@ -11,6 +11,8 @@ const KIND: Record<string, { label: string; tone: "neutral" | "accent" | "good" 
   plan: { label: "plan", tone: "accent" },
   plateau: { label: "plateau", tone: "warn" },
   stuck: { label: "needs you", tone: "bad" },
+  merged: { label: "merged", tone: "good" },
+  rejected_pr: { label: "PR closed", tone: "bad" },
   experiment: { label: "experiment", tone: "neutral" },
   done: { label: "best", tone: "neutral" },
   gate: { label: "locked gate", tone: "warn" },

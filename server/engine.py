@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import queue
+import time
 import threading
 import traceback
 
@@ -90,6 +91,11 @@ def load_model(version: str):
         model = joblib.load(m["path"])["model"]
         _model_cache[version] = model if isinstance(model, CalibratedModel) else CalibratedModel(model)
     return _model_cache[version]
+
+
+def next_version() -> str:
+    n = (store.one("SELECT MAX(n) n FROM models") or {}).get("n") or 0
+    return f"m{n + 1}"
 
 
 def publish(model: CalibratedModel, config: dict, source: str, n_labels: int) -> str:
@@ -269,9 +275,62 @@ def check_plateau(why: str) -> str | None:
         return None
     if store.one("SELECT id FROM jobs WHERE kind='improve' AND status IN ('queued','running')"):
         return None
+    if store.get("pending_pipeline"):  # a kept change is waiting for your merge; don't stack another on top
+        return None
     store.put("l2_trigger", f"{p['reason']} ({why})")
     log_event("layer2", "plateau", f"Layer 1 is stuck: {p['reason']}. Waking Layer 2.", p)
     return str(enqueue("improve"))
+
+
+def watch_release() -> str | None:
+    """A kept Layer 2 change waits as a PR. Merged -> the pipeline goes live and Layer 1 runs on it.
+    Closed without merging -> rejected by you: logged, counted as a failed try, never proposed again."""
+    from . import release, teacher
+    p = store.get("pending_pipeline")
+    if not p or not release.enabled():
+        return None
+    try:
+        state = release.pr_state(p["number"])
+    except Exception as e:
+        return f"could not read PR #{p['number']}: {e}"
+    if state == "OPEN":
+        return None
+    merged = state == "MERGED"
+    store.put("pending_pipeline", None)
+    if merged:
+        store.put("teacher_pipeline", p["version"])
+        store.x("UPDATE research_log SET merge_state='merged' WHERE gen=?", (p["gen"],))
+        log_event("layer2", "merged", f"you merged PR #{p['number']}: pipeline {p['version']} is live", p)
+    else:
+        store.x("UPDATE research_log SET merge_state='closed', verdict='rejected', "
+                "reason = reason || ' | you closed the PR' WHERE gen=?", (p["gen"],))
+        log_event("layer2", "rejected", f"you closed PR #{p['number']}: pipeline {p['version']} rejected, "
+                                        f"{p['parent']} stays live", p)
+    tf = teacher.RUNS / p["run_id"] / "trace.json"  # finish the run's "Review and merge" step
+    try:
+        doc = json.loads(tf.read_text(encoding="utf-8"))
+        for ph in doc.get("phases", []):
+            if ph.get("title") == "Review and merge":
+                ph["status"] = "ok" if merged else "rejected"
+                ph["out"] = f"merged: {p['version']} live" if merged else "closed: rejected"
+        doc.setdefault("meta", {})["merge_state"] = "merged" if merged else "closed"
+        tf.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+    if merged and store.get("improver_teach_after_keep"):
+        enqueue("teacher")
+    elif not merged:
+        check_plateau("after you rejected a pipeline change")
+    return f"PR #{p['number']} {state.lower()}"
+
+
+def _release_watcher() -> None:
+    while True:
+        time.sleep(60)
+        try:
+            watch_release()
+        except Exception:
+            traceback.print_exc()
 
 
 def after_teacher(promoted: bool) -> None:
@@ -442,3 +501,4 @@ def start_worker():
     store.x("UPDATE jobs SET status='failed', message='interrupted by restart' "
             "WHERE status IN ('queued','running')")
     threading.Thread(target=_worker, daemon=True, name="rsi-worker").start()
+    threading.Thread(target=_release_watcher, daemon=True, name="rsi-release-watcher").start()

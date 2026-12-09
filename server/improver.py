@@ -26,7 +26,7 @@ from sklearn.metrics import f1_score
 from locked import improve_rule
 from locked.score import Gate
 
-from . import bench, claude_runner, engine, pipeline, store
+from . import bench, claude_runner, engine, pipeline, release, store
 from .trace import Trace
 
 RUNS = store.ROOT / "runs"
@@ -375,14 +375,41 @@ def _validate(ws, live_pipe: dict, hyp) -> tuple[dict | None, dict, list[str], l
 
 def _record(tr: Trace, gen: int, run_id: str, run_dir, live_pipe: dict, cand, hyp, bench_res, dec, verdict: str,
             reason: str, n_teach: int, n_labels: int) -> str:
-    new_version = None
+    new_version, pr, waiting = None, None, False
     if verdict == "kept":
-        with tr.phase("code", "Deploy pipeline", "The kept change becomes the next pipeline version and goes live",
-                      "server/pipeline.py:save_new", live_pipe["version"]) as ph:
-            new_version = pipeline.save_new(cand["levers"], cand["prompt"],
-                                            {"parent": live_pipe["version"], "generation": gen, "run_id": run_id,
-                                             "summary": (hyp or {}).get("summary")})
-            ph["out"] = f"{new_version} live"
+        meta = {"parent": live_pipe["version"], "generation": gen, "run_id": run_id, "summary": (hyp or {}).get("summary")}
+        if release.enabled():
+            with tr.phase("code", "Save pipeline (not live)", "Write the kept change as the next version; it goes live "
+                          "only when you merge its PR", "server/pipeline.py:save_new", live_pipe["version"]) as ph:
+                new_version = pipeline.save_new(cand["levers"], cand["prompt"], meta, live=False)
+                ph["out"] = f"{new_version} saved"
+            with tr.phase("code", "Branch + PR", f"Branch pipeline/{new_version}, commit levers + prompt, open a pull "
+                          "request with the bench table", "server/release.py:open_pr", new_version) as ph:
+                try:
+                    files, title, body = release.pipeline_pr(new_version, live_pipe["version"], cand["levers"],
+                                                             cand["prompt"], {**meta, "version": new_version},
+                                                             hyp or {}, dec or {}, _diff(live_pipe, cand))
+                    pr = release.open_pr(f"pipeline/{new_version}", files, title, body)
+                    ph["out"], ph["detail"] = f"PR #{pr['number']}", pr["url"]
+                except Exception as e:
+                    ph["status"], ph["out"], ph["detail"] = "failed", "no PR", f"{type(e).__name__}: {e}"
+            if pr:
+                ph = tr.begin("you", "Review and merge", f"Merge PR #{pr['number']} to make {new_version} live, or close "
+                              "it to reject the change", "server/engine.py:watch_release", pr["url"])
+                tr.end(ph, "running", "waiting for you", detail=pr["url"])
+                store.put("pending_pipeline", {"version": new_version, "number": pr["number"], "url": pr["url"],
+                                               "gen": gen, "run_id": run_id, "parent": live_pipe["version"]})
+                waiting = True
+            else:  # no PR could be opened: fall back to deploying directly, as before
+                with tr.phase("code", "Deploy pipeline", "No PR (GitHub step failed): the kept change goes live "
+                              "directly", "server/pipeline.py", new_version) as ph:
+                    store.put("teacher_pipeline", new_version)
+                    ph["out"] = f"{new_version} live"
+        else:
+            with tr.phase("code", "Deploy pipeline", "The kept change becomes the next pipeline version and goes live",
+                          "server/pipeline.py:save_new", live_pipe["version"]) as ph:
+                new_version = pipeline.save_new(cand["levers"], cand["prompt"], meta)
+                ph["out"] = f"{new_version} live"
     else:
         ph = tr.begin("code", "Revert", "Throw the candidate away; the live pipeline stays", "server/improver.py:_record",
                       verdict)
@@ -397,8 +424,10 @@ def _record(tr: Trace, gen: int, run_id: str, run_dir, live_pipe: dict, cand, hy
                  (hyp or {}).get("summary") or "(no hypothesis)", json.dumps(hyp or {}), diff, json.dumps(bench_res),
                  dec["reward"] if dec else None, verdict, reason, json.dumps(dec), tr.doc["totals"]["cost_usd"],
                  n_teach, n_labels))
+        if pr:
+            store.x("UPDATE research_log SET pr_url=?, merge_state=? WHERE gen=?", (pr["url"], "waiting", gen))
         ph["out"] = f"generation {gen}: {verdict}"
-    if new_version and store.get("improver_teach_after_keep"):
+    if new_version and not waiting and store.get("improver_teach_after_keep"):
         with tr.phase("code", "Queue teacher run", f"Teach on {new_version} now; the new small model still has to "
                       "pass the usual model gate", "server/engine.py:enqueue", new_version) as ph:
             job = engine.enqueue("teacher")
@@ -408,7 +437,10 @@ def _record(tr: Trace, gen: int, run_id: str, run_dir, live_pipe: dict, cand, hy
               "bench": bench_res, "cost_usd": tr.doc["totals"]["cost_usd"]}
     (run_dir / "report.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     tr.finish("succeeded", verdict=verdict, reason=reason, new_version=new_version, decision=dec, bench=bench_res,
-              hypothesis=hyp, pipeline_after=new_version, promoted=verdict == "kept")
-    _event("done", f"generation {gen}: {verdict}" + (f", pipeline {new_version} is live" if new_version else "")
-           + f" ({reason})", {"verdict": verdict, "new_version": new_version})
-    return f"generation {gen}: {verdict}" + (f" -> pipeline {new_version}" if new_version else "") + f" ({reason})"
+              hypothesis=hyp, pipeline_after=new_version, promoted=verdict == "kept", pr_url=pr["url"] if pr else None,
+              waiting_for_merge=waiting)
+    where = (f", pipeline {new_version} waits for your merge: {pr['url']}" if waiting
+             else f", pipeline {new_version} is live" if new_version else "")
+    _event("done", f"generation {gen}: {verdict}{where} ({reason})",
+           {"verdict": verdict, "new_version": new_version, "pr_url": pr["url"] if pr else None})
+    return f"generation {gen}: {verdict}" + (f" -> pipeline {new_version}" if new_version else "")         + (" (waiting for your merge)" if waiting else "") + f" ({reason})"

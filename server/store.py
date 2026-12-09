@@ -56,6 +56,9 @@ DEFAULT_SETTINGS = {
                                # labels are the only ones allowed into test/vault
     "auto_layer1_every": 0,    # retired: the old Qwen config-picker now runs only by hand
     "auto_layer2_every": 0,    # retired: Layer 2 now wakes on a plateau (below), not on a timer
+    "release_mode": "off",     # github: every promotion is a branch + manifest + PR, and merging deploys
+    "release_repo": None,      # owner/name of the GitHub repo the release PRs go to
+    "pending_pipeline": None,  # a kept Layer 2 change waiting for your merge: {version, number, url, gen}
     "auto_teach_every": 20,    # new human labels that start the Qwen auto-labeler (0 = manual only)
     "labels_at_last_teach": 0,
     "plateau_runs": 3,         # Layer 1 runs on the same pipeline without a promotion = stuck
@@ -112,7 +115,8 @@ def con() -> sqlite3.Connection:
         _con.executescript(SCHEMA)
         for table, col, typ in [("rows", "source", "TEXT"), ("models", "coverage", "REAL"),
                                 ("models", "auto_threshold", "REAL"), ("models", "temperature", "REAL"),
-                                ("models", "scored_on", "INT")]:
+                                ("models", "scored_on", "INT"), ("models", "pr_url", "TEXT"),
+                                ("research_log", "pr_url", "TEXT"), ("research_log", "merge_state", "TEXT")]:
             cols = {r[1] for r in _con.execute(f"PRAGMA table_info({table})")}
             if col not in cols:  # databases created before this column existed
                 _con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")

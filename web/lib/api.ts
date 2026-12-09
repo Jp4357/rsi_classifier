@@ -4,6 +4,7 @@ export type ModelConfig = Record<string, string | number | boolean | null>;
 
 export type Model = {
   version: string;
+  pr_url?: string | null;
   config: ModelConfig;
   source: "bootstrap" | "layer1";
   test_f1: number | null;
@@ -47,6 +48,8 @@ export type State = {
     plateau_min_gain: number; canary_floor: number; l2_max_failures: number };
   plateau: Plateau;
   labels_until_teach: number | null;
+  release: { mode: string; repo: string | null;
+    pending_pipeline: { version: string; number: number; url: string; gen: number; parent: string } | null };
   layer1_pipeline: { version: string; batch: number; labelers: number; backend: string; labeler_model: string };
   counts: Counts;
   labelled_by_split: {
@@ -223,5 +226,6 @@ export type ResearchEntry = {
   gen: number; run_id: string; created_at: string; parent_version: string; new_version: string | null;
   summary: string; hypothesis: Hypothesis | null; diff: string | null;
   bench: { current: BenchResult[]; candidate: BenchResult[] } | null; reward: number | null;
-  verdict: "kept" | "reverted" | "duplicate" | "invalid"; reason: string; verdict_detail: Decision | null; cost_usd: number;
+  verdict: "kept" | "reverted" | "duplicate" | "invalid" | "rejected"; reason: string; verdict_detail: Decision | null; cost_usd: number;
+  pr_url?: string | null; merge_state?: "waiting" | "merged" | "closed" | null;
 };

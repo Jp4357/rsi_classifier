@@ -156,7 +156,8 @@ export default function Dashboard() {
                   <td className="tabular-nums">{pct(m.vault_f1)}</td>
                   <td className="tabular-nums">{pct(m.coverage, 0)}</td>
                   <td className="max-w-[22rem] font-mono text-[11px] text-muted"><span className="line-clamp-2 break-all" title={`${String(m.config.features)} · ${String(m.config.clf)}`}>{String(m.config.features)} · {String(m.config.clf)}</span></td>
-                  <td>{m.live ? <Badge tone="good">live</Badge> : null}</td>
+                  <td className="whitespace-nowrap">{m.live ? <Badge tone="good">live</Badge> : null}
+                    {m.pr_url && <a href={m.pr_url} target="_blank" rel="noreferrer" className="ml-1 font-mono text-[11px] underline">PR #{m.pr_url.split("/").pop()}</a>}</td>
                 </tr>
               ))}
             </Table>

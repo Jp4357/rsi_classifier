@@ -125,9 +125,13 @@ export function Pipeline({ state }: { state: State }) {
           <div>{live ? `${live.source}, trained on ${live.n_labels} labels` : state.readiness.reason}</div>
         </Node>
         <Arrow active={Boolean(l2job)} label="reports" />
-        <Node step={5} title="Layer 2 · Claude optimizer" icon="✦" state={l2job ? "active" : pl.needs_human ? "waiting" : "idle"}>
+        <Node step={5} title="Layer 2 · Claude optimizer" icon="✦" state={l2job ? "active" : pl.needs_human || state.release.pending_pipeline ? "waiting" : "idle"}>
           {l2job ? (
             <div className="text-accent">improving pipeline {pipe.version} · {elapsed(l2job.started_at, now)}</div>
+          ) : state.release.pending_pipeline ? (
+            <a href={state.release.pending_pipeline.url} target="_blank" rel="noreferrer" className="text-warn underline">
+              pipeline {state.release.pending_pipeline.version} waits for your merge: PR #{state.release.pending_pipeline.number} ↗
+            </a>
           ) : pl.needs_human ? (
             <div className="text-warn line-clamp-3">{pl.needs_human}</div>
           ) : pl.stuck ? (

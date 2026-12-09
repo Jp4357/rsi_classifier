@@ -102,8 +102,8 @@ def load(version: str | None = None) -> dict:
             "fingerprint": fingerprint(levers, prompt)}
 
 
-def save_new(levers: dict, prompt: str, meta: dict) -> str:
-    """Write the next version and make it live."""
+def save_new(levers: dict, prompt: str, meta: dict, live: bool = True) -> str:
+    """Write the next version; make it live unless live=False (then it waits, e.g. for a PR merge)."""
     vs = versions()
     n = max([int(v[1:]) for v in vs if v[1:].isdigit()] or [0]) + 1
     version = f"v{n}"
@@ -113,7 +113,8 @@ def save_new(levers: dict, prompt: str, meta: dict) -> str:
     (d / "labeler_prompt.md").write_text(prompt, encoding="utf-8")
     (d / "meta.json").write_text(json.dumps({**meta, "version": version, "created_at": store.now()}, indent=2),
                                  encoding="utf-8")
-    store.put("teacher_pipeline", version)
+    if live:
+        store.put("teacher_pipeline", version)
     return version
 
 

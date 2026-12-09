@@ -97,6 +97,8 @@ def state():
                                               "plateau_min_gain", "canary_floor", "l2_max_failures")},
         "plateau": engine.plateau(),
         "layer1_pipeline": _pipe_brief(),
+        "release": {"mode": store.get("release_mode"), "repo": store.get("release_repo"),
+                    "pending_pipeline": store.get("pending_pipeline")},
         "labels_until_teach": max(0, (store.get("auto_teach_every") or 0)
                                   - (labelled - (store.get("labels_at_last_teach") or 0))) if store.get("auto_teach_every") else None,
         "agents": {k: store.get(k) for k in ("layer1_backend", "ollama_model", "director",
@@ -241,6 +243,12 @@ def run_job(kind: str):
     return {"job_id": engine.enqueue(kind)}
 
 
+@app.post("/api/release/check")
+def release_check():
+    """Check the waiting pipeline PR now (the watcher also checks every minute)."""
+    return {"result": engine.watch_release(), "pending_pipeline": store.get("pending_pipeline")}
+
+
 @app.get("/api/jobs")
 def jobs(limit: int = 20):
     return store.q("SELECT * FROM jobs ORDER BY id DESC LIMIT ?", (limit,))
@@ -281,6 +289,8 @@ class SettingsIn(BaseModel):
     auto_layer1_every: int | None = None
     auto_layer2_every: int | None = None
     auto_teach_every: int | None = None
+    release_mode: str | None = None
+    release_repo: str | None = None
     plateau_runs: int | None = None
     plateau_min_gain: float | None = None
     canary_floor: float | None = None

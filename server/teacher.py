@@ -28,7 +28,7 @@ import local_llm
 from locked import code_gate
 from locked.score import Gate, macro_f1
 
-from . import claude_runner, engine, pipeline, store
+from . import claude_runner, engine, pipeline, release, store
 from .trace import Trace
 
 RUNS = store.ROOT / "runs"
@@ -430,27 +430,59 @@ def _run(tr: Trace, t0: float, pipe: dict, who: str, run_id: str, run_dir, live:
                    + f" | teacher effect {res['teacher_effect']:+.3f} (same config without teacher labels: "
                      f"{res['same_config_without_teacher']:.3f})", res)
 
-    new_version = None
+    new_version, pr = None, None
+    next_version = engine.next_version()
+    with tr.phase("code", "Write manifest", "What changed, measured by the gate: the record that goes into the PR",
+                  "server/teacher.py:_run", "gate report") as ph:
+        manifest = {"run_id": run_id, "teacher": who, "pipeline": pipe["version"], "levers": lv,
+                    "labelers": out["n_lanes"], "champion": live["version"],
+                    "new_version": next_version if res["promoted"] else None, "config": cfg,
+                    "human_labels": len(idx), "teacher_rows_trained": len(extra),
+                    "canary_accuracy": canary_acc, **{k: res.get(k) for k in (
+                        "promoted", "promoted_for", "test_macro_f1_before", "test_macro_f1_after", "coverage_before",
+                        "coverage_after", "vault_macro_f1_before", "vault_macro_f1_after", "bootstrap_win_rate",
+                        "teacher_effect", "same_config_without_teacher", "checks")}}
+        (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
+        ph["out"] = "manifest.json"
+
+    release_err = None
+    if res["promoted"] and release.enabled():
+        with tr.phase("code", "Branch + PR", f"Branch model/{next_version}, commit the manifest, open a pull request "
+                      "with the results table", "server/release.py:open_pr", "manifest.json") as ph:
+            try:
+                files, title, body = release.model_pr(next_version, live["version"], manifest)
+                pr = release.open_pr(f"model/{next_version}", files, title, body)
+                ph["out"] = f"PR #{pr['number']}"
+                ph["detail"] = pr["url"]
+            except Exception as e:  # GitHub trouble must not stall the loop: deploy anyway, say so
+                release_err = f"{type(e).__name__}: {e}"
+                ph["status"], ph["out"], ph["detail"] = "failed", "no PR", release_err
+        with tr.phase("code", "Merge PR", "The locked gate already passed, so the PR merges automatically; "
+                      "merging is what deploys", "server/release.py:merge", f"PR #{pr['number']}" if pr else "no PR") as ph:
+            if pr:
+                try:
+                    release.merge(pr["number"])
+                    ph["out"] = "merged"
+                except Exception as e:
+                    release_err = f"{type(e).__name__}: {e}"
+                    ph["status"], ph["out"], ph["detail"] = "failed", "not merged", release_err
+            else:
+                ph["status"], ph["out"] = "skipped", "deploying without a PR"
+        if release_err:
+            _event("error", f"release step failed, deploying anyway: {release_err}")
+
     with tr.phase("code", "Publish", "Register the new model, make it live, re-score every row",
-                  "server/engine.py:publish", "PROMOTE" if res["promoted"] else "REJECT") as ph:
+                  "server/engine.py:publish", ("merged" if pr and not release_err else "PROMOTE")
+                  if res["promoted"] else "REJECT") as ph:
         if res["promoted"]:
             new_version = engine.publish(model, cfg, "teacher", len(idx))  # config stays schema-clean
+            if pr:
+                store.x("UPDATE models SET pr_url=? WHERE version=?", (pr["url"], new_version))
             engine.rescore()
             ph["out"] = f"{new_version} live"
         else:
             ph["status"], ph["out"] = "skipped", f"{live['version']} stays"
         engine.refresh_model_scores()
-
-    with tr.phase("code", "Write manifest", "What changed, measured by the gate, for the record",
-                  "server/teacher.py:_run", "gate report") as ph:
-        manifest = {"run_id": run_id, "teacher": who, "pipeline": pipe["version"], "levers": lv,
-                    "labelers": out["n_lanes"], "champion": live["version"],
-                    "new_version": new_version, "config": cfg, "teacher_rows_trained": len(extra),
-                    "canary_accuracy": canary_acc, **{k: res.get(k) for k in (
-                        "promoted", "promoted_for", "test_macro_f1_before", "test_macro_f1_after", "coverage_before",
-                        "coverage_after", "teacher_effect", "same_config_without_teacher", "checks")}}
-        (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
-        ph["out"] = "manifest.json"
 
     report = {
         "run_id": run_id, "kind": "teacher", "backend": f"teacher:{lv['backend']}", "researcher_version": pipe["version"],
@@ -461,6 +493,7 @@ def _run(tr: Trace, t0: float, pipe: dict, who: str, run_id: str, run_dir, live:
                                          + (f"{canary_acc:.0%}" if canary_acc is not None else "n/a")
                                          + f". Trained the same config on {len(extra)} teacher labels."),
         "teacher_rows": len(extra), "canary_accuracy": canary_acc, "token_cost_usd": round(cost, 4),
+        "pr_url": pr["url"] if pr else None, "release_error": release_err,
         "runtime_seconds": round(time.time() - t0, 1), **res,
     }
     with tr.phase("code", "Record run", "Record the run's figures, whatever happened, for the scorecard",
