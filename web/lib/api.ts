@@ -205,7 +205,7 @@ export const timeAgo = (iso: string | null) => {
 
 // ------------------------------------------------------------------ Layer 2 (improver)
 export type Levers = {
-  batch: number; labelers: number; backend: "claude_code" | "ollama"; labeler_model: string; selection: string;
+  batch: number; labelers: number; backend: "claude_code" | "ollama" | "jev"; labeler_model: string; selection: string;
   evidence_k: number; examples_per_class: number; min_conf: number; canaries: number;
 };
 export type PipelineInfo = {

@@ -24,9 +24,10 @@ LEGACY = {"backend": ["claude_code"], "labeler_model": ["default", "sonnet", "ha
 # name: (kind, choices-or-range, default, what it does) -- the researcher sees this table
 LEVERS: dict[str, tuple] = {
     "batch": ("int", (10, 80), 40, "unsure rows labelled per run"),
-    "labelers": ("int", (1, 4), 1, "Qwen labelers side by side (Ollama on CPU mostly runs them one at a time)"),
-    "backend": ("choice", ["ollama"], "ollama", "who labels: always the local Qwen (Claude only optimizes)"),
-    "labeler_model": ("choice", QWEN_MODELS, QWEN_MODELS[0], "which local Qwen model labels"),
+    "labelers": ("int", (1, 4), 1, "labeler lanes side by side (rows are split between them)"),
+    "backend": ("choice", ["jev", "ollama"], "jev", "who labels: TypeSafe Jev (fast, typed answers, ~$0.002/run) "
+                "or the local Qwen (free, slow on CPU). Claude never labels; it only optimizes"),
+    "labeler_model": ("choice", QWEN_MODELS, QWEN_MODELS[0], "which local Qwen model labels (or backs up Jev)"),
     "selection": ("choice", ["least_confident", "class_balanced", "random"], "least_confident",
                   "which unsure rows to send: lowest confidence first, spread over predicted classes, or random"),
     "evidence_k": ("int", (0, 8), 3, "most similar human-labelled rows shown with each row"),
@@ -140,13 +141,47 @@ def ensure_qwen_labeling() -> str | None:
     """If the live pipeline still labels with Claude, make the next version label with local Qwen
     (same settings otherwise) and make it live. Returns the new version, or None if nothing changed."""
     cur = load()
-    if cur["levers"]["backend"] == "ollama":
+    if cur["levers"]["backend"] in ("ollama", "jev"):
         return None
     lv, _ = clamp({k: v for k, v in cur["levers"].items() if k not in LEGACY})
     lv.update(backend="ollama", labeler_model=store.get("ollama_model") if store.get("ollama_model") in QWEN_MODELS
               else QWEN_MODELS[0], labelers=1)
     return save_new(lv, cur["prompt"], {"parent": cur["version"], "generation": None,
                                         "summary": "labeling moved to local Qwen; Claude only optimizes (Layer 2)"})
+
+
+JEV_SECTIONS = """
+
+## Jev instructions
+Which spending category does this bank or card transaction line belong to? Judge by the merchant or payee and
+what a business pays them for. Use the similar human-labelled rows as evidence: they show how this company
+labels things. If the line doesn't say enough, choose "can't tell": a wrong label costs more than a missing one.
+
+## Category guidance
+- Meals & entertainment: restaurants, cafes, food delivery, bars, event tickets, client entertainment
+- Shipping & postage: postal services, couriers, parcel and freight carriers, postage meters
+- Bank & payment fees: bank service charges, card processing fees, wire and transfer fees, account fees
+- Payroll & benefits: payroll providers, salaries, payroll taxes, health and retirement benefits
+- Office & supplies: office supply stores, hardware and furniture for the office, printing, cleaning supplies
+- Cloud & software: SaaS subscriptions, cloud hosting, software licences, developer tools, domains
+- Travel: airlines, hotels, car rental, rideshare, rail, airport services, travel agencies
+- Advertising: ad platforms, marketing services, sponsored posts, promotional printing
+- Insurance: business, liability, property, vehicle and health insurance premiums and carriers
+- Utilities & telecom: electricity, gas, water, internet, phone and mobile carriers
+"""
+
+
+def ensure_jev_labeling() -> str | None:
+    """If Jev is set up (key present) and the live pipeline labels with Qwen, make the next version label with
+    Jev (Qwen stays as its backup) and add the Jev sections to the prompt. Returns the new version or None."""
+    from . import jev
+    cur = load()
+    if cur["levers"]["backend"] != "ollama" or not jev.available():
+        return None
+    lv = dict(cur["levers"], backend="jev", labelers=1)
+    prompt = cur["prompt"] if "## Jev instructions" in cur["prompt"] else cur["prompt"].rstrip() + JEV_SECTIONS
+    return save_new(lv, prompt, {"parent": cur["version"], "generation": None,
+                                 "summary": "labeling moved to TypeSafe Jev (Qwen is the backup); set by you"})
 
 
 def lever_table() -> str:

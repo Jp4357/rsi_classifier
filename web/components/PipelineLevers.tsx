@@ -16,7 +16,7 @@ export function PipelineLevers() {
   if (!p) return <div className="mt-2 text-xs text-muted">loading pipeline…</div>;
   const lv = p.live.levers;
   const rows: [string, string][] = [
-    ["who", lv.backend === "claude_code" ? `Claude${lv.labeler_model !== "default" ? ` · ${lv.labeler_model}` : ""}` : `Qwen · ${lv.labeler_model}`],
+    ["who", lv.backend === "claude_code" ? `Claude${lv.labeler_model !== "default" ? ` · ${lv.labeler_model}` : ""}` : lv.backend === "jev" ? `TypeSafe Jev (backup: ${lv.labeler_model})` : `Qwen · ${lv.labeler_model}`],
     ["rows / run", `${lv.batch}`], ["labelers", `${lv.labelers}`], ["selection", lv.selection.replace("_", " ")],
     ["evidence", `${lv.evidence_k} similar`], ["examples", `${lv.examples_per_class}/class`],
     ["train if ≥", `${lv.min_conf}`], ["canaries", `${lv.canaries}`],

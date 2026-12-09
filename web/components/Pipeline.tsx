@@ -108,11 +108,11 @@ export function Pipeline({ state }: { state: State }) {
           ) : <div>auto-label: manual only</div>}
         </Node>
         <Arrow active={qwenBusy} label="labels" />
-        <Node step={3} title="Layer 1 · Qwen labels → train → gate" icon="⚗" state={qwenBusy ? "active" : "idle"}>
+        <Node step={3} title={`Layer 1 · ${pipe.backend === "jev" ? "Jev" : "Qwen"} labels → train → gate`} icon="⚗" state={qwenBusy ? "active" : "idle"}>
           {l1job ? (
-            <div className="text-accent">{l1job.kind === "teacher" ? "Qwen labelling unsure rows" : "old config search"} · {elapsed(l1job.started_at, now)}</div>
+            <div className="text-accent">{l1job.kind === "teacher" ? `${pipe.backend === "jev" ? "Jev" : "Qwen"} labelling unsure rows` : "old config search"} · {elapsed(l1job.started_at, now)}</div>
           ) : (
-            <div>pipeline <b className="text-ink">{pipe.version}</b> · {pipe.labelers} × {pipe.backend === "ollama" ? pipe.labeler_model : "Claude (old)"}</div>
+            <div>pipeline <b className="text-ink">{pipe.version}</b> · {pipe.backend === "jev" ? "TypeSafe Jev" : pipe.backend === "ollama" ? `${pipe.labelers} × ${pipe.labeler_model}` : "Claude (old)"}</div>
           )}
           <div className="tabular-nums">{pipe.batch} rows per run · then plain code trains and gates</div>
         </Node>

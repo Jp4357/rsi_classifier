@@ -37,7 +37,7 @@ const KIND: Record<string, { label: string; tone: "neutral" | "accent" | "good" 
 
 const FILTERS = [
   { key: "all", label: "All" },
-  { key: "l1", label: "Layer 1 · Qwen labels → train → gate" },
+  { key: "l1", label: "Layer 1 · labels → train → gate" },
   { key: "l2", label: "Layer 2 · Claude optimizer" },
   { key: "old", label: "Old tools" },
 ] as const;

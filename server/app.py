@@ -47,6 +47,9 @@ def _migrate_qwen_labeling() -> None:
     v = pipeline.ensure_qwen_labeling()
     if v:
         print(f"[rsi] labeling moved to local Qwen: pipeline {v} is live")
+    v = pipeline.ensure_jev_labeling()
+    if v:
+        print(f"[rsi] labeling moved to TypeSafe Jev (Qwen is the backup): pipeline {v} is live")
     if not store.get("qwen_auto_label_since"):  # once: count from now, so old labels don't fire the auto-labeler
         store.put("labels_at_last_teach", store.one("SELECT COUNT(*) n FROM rows WHERE status='labeled'")["n"])
         store.put("qwen_auto_label_since", store.now())
@@ -241,6 +244,21 @@ def run_job(kind: str):
     if kind not in ("layer1", "layer2", "rescore", "bootstrap", "teacher", "improve"):
         raise HTTPException(404, kind)
     return {"job_id": engine.enqueue(kind)}
+
+
+@app.post("/api/labeler/test")
+def labeler_test():
+    """One real Jev call on a human-labelled row, to check the key and the setup. Costs a fraction of a cent."""
+    from . import jev, pipeline
+    if not jev.available():
+        raise HTTPException(400, "no TYPESAFE_API_KEY: put it in the project's .env file and restart the API")
+    r = store.one("SELECT text, label FROM rows WHERE status='labeled' ORDER BY RANDOM() LIMIT 1")
+    q = jev.build_question(pipeline.load()["prompt"], store.get("categories"), [])
+    try:
+        lab, usage = jev.label_one({"id": "t1", "text": r["text"], "similar": []}, q, jev.api_key())
+    except jev.JevError as e:
+        raise HTTPException(502, str(e))
+    return {"line": r["text"], "human_label": r["label"], "jev": lab, "usage": usage}
 
 
 @app.post("/api/release/check")

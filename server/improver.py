@@ -71,8 +71,9 @@ Any other file you edit is thrown away. One hypothesis per generation; it may to
 ## How a change is kept (locked, measured by code)
 {rule}
 
-Labeling is always local Qwen (no money spent), so accuracy is what wins. A small Qwen model makes real
-mistakes: clearer category definitions, rules for confused pairs, better examples/evidence, a different
+Labeling is done by TypeSafe Jev (`backend: jev`: a typed classifier, ~$0.002 per run, its prompt is the
+"## Jev instructions" and "## Category guidance" sections of labeler_prompt.md, plus examples and similar rows)
+or by local Qwen (`backend: ollama`: free but slow on CPU, reads the whole prompt). Accuracy is what wins. Labelers make real mistakes: clearer category definitions, rules for confused pairs, better examples/evidence, a different
 confidence bar, a different row selection, or the bigger `qwen3:8b` can all move accuracy. `qwen3:8b` is about
 2x slower on CPU.
 

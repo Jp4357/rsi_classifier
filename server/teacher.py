@@ -28,7 +28,7 @@ import local_llm
 from locked import code_gate
 from locked.score import Gate, macro_f1
 
-from . import claude_runner, engine, pipeline, release, store
+from . import claude_runner, engine, jev, pipeline, release, store
 from .trace import Trace
 
 RUNS = store.ROOT / "runs"
@@ -216,6 +216,31 @@ def label_items(tr: Trace, items: list[dict], cats: list[str], examples: list[di
                                               max(60, int(deadline - time.time())), emit, prompt, lv["labeler_model"])
                 cost, toks = float(info.get("total_cost_usd") or 0.0), _tokens(info.get("usage"))
                 tr.update(ph, cost_usd=round(cost, 4), tokens=toks, turns=info.get("num_turns"))
+            elif lv["backend"] == "jev":
+                done_n = [0]
+
+                def on_one(lab):
+                    with lock:
+                        done_n[0] += 1
+                    if on_labels:
+                        on_labels([lab], k)
+                    tr.update(ph, done=done_n[0])
+                tr.update(ph, model="TypeSafe Jev")
+                try:
+                    raw, use = jev.label_items(chunk, prompt, cats, examples, on_label=on_one)
+                except jev.JevError as e:
+                    raw, use = [], {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "failed": len(chunk),
+                                    "errors": [str(e)]}
+                cost, toks = float(use["cost_usd"]), use["input_tokens"] + use["output_tokens"]
+                tr.update(ph, cost_usd=round(cost, 6), tokens=toks, jev_failed=use["failed"])
+                if use["failed"]:  # backup: Qwen labels whatever Jev couldn't
+                    got_ids = {x["id"] for x in raw}
+                    rest = [it for it in chunk if it["id"] not in got_ids]
+                    emit("error", f"Jev failed on {len(rest)} rows ({use['errors'][0] if use['errors'] else '?'}); "
+                                  f"Qwen labels them instead")
+                    qwen = lv["labeler_model"] if lv["labeler_model"] in pipeline.QWEN_MODELS else store.get("ollama_model")
+                    raw += _label_qwen({"categories": cats, "examples": examples, "rows": rest}, qwen, deadline,
+                                       lambda got, d, t: got and on_labels and on_labels(got, k), prompt)
             else:
                 def on_chunk(got, done, total):
                     if got is None:
@@ -280,7 +305,7 @@ def run() -> str:
     pipe = pipeline.load()
     lv = pipe["levers"]
     who = ("Claude Code" + (f" ({lv['labeler_model']})" if lv["labeler_model"] != "default" else "")
-           if lv["backend"] == "claude_code" else
+           if lv["backend"] == "claude_code" else "TypeSafe Jev" if lv["backend"] == "jev" else
            "Qwen " + (lv["labeler_model"] if lv["labeler_model"] in pipeline.QWEN_MODELS else store.get("ollama_model")))
     run_id = f"teach_{datetime.now():%Y%m%d_%H%M%S}"
     run_dir = RUNS / run_id
